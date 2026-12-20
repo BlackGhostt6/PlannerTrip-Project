@@ -123,6 +123,27 @@ main{
     overflow: hidden;
 }
 
+#exchange{
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    place-items: center;
+}
+
+.calc-label{
+    text-align: left;
+    font-size: larger ;
+    font-weight: 500;
+}
+
+.calc-label strong{
+    margin-left: 5px;
+}
+
+.calc-label input{
+    margin: 10px 0 25px 0
+}
+
 .meta{
     display: flex;
     min-width: 50%;

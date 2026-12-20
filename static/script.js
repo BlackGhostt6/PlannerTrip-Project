@@ -127,35 +127,19 @@ themeButtons.forEach((button) => {
     });
 });
 
-function clearModalError(modalId) {
-    const errorBox = document.getElementById(`${modalId}-error`);
-    if (errorBox) {
-        errorBox.textContent = "";
-        errorBox.hidden = true;
-    }
-}
+document.getElementById("price").addEventListener("input", function() {
 
-document.querySelectorAll("[command='show-modal']").forEach((button) => {
-    button.addEventListener("click", () => {
-        const modalId = button.getAttribute("commandfor");
-        const modal = modalId ? document.getElementById(modalId) : null;
+    const price = Number(this.value);
+    const changer = Number(document.getElementById("changer").value);
+    const resultado = document.getElementById("result");
 
-        if (modal) {
-            clearModalError(modalId);
-            modal.showModal();
-        }
-    });
-});
+    const total = price / changer;
 
-document.querySelectorAll(".close[command='close']").forEach((button) => {
-    button.addEventListener("click", () => {
-        const modalId = button.getAttribute("commandfor");
-        const modal = modalId ? document.getElementById(modalId) : null;
-
-        if (modal) {
-            modal.close();
-        }
-    });
+    resultado.value = resultado.dataset.simbolo + " " +
+        total.toLocaleString("pt-BR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
 });
 
 const textarea = document.getElementById("new-note");
@@ -396,12 +380,14 @@ if (changePasswordButton) {
 const toggleSenha = document.getElementById("toggleSenha");
 const senha = document.getElementById("senha");
 
-toggleSenha.addEventListener("click", () => {
-    const visivel = senha.type === "text";
+if (toggleSenha && senha) {
+    toggleSenha.addEventListener("click", () => {
+        const visivel = senha.type === "text";
 
-    senha.type = visivel ? "password" : "text";
+        senha.type = visivel ? "password" : "text";
 
-    toggleSenha.innerHTML = visivel
-        ? '<i class="ph ph-eye"></i>'
-        : '<i class="ph ph-eye-slash"></i>';
-});
+        toggleSenha.innerHTML = visivel
+            ? '<i class="ph ph-eye"></i>'
+            : '<i class="ph ph-eye-slash"></i>';
+    });
+}
