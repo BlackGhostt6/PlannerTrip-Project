@@ -93,8 +93,13 @@ function syncThemeButton(button, isDarkMode) {
         if (icon) {
             icon.classList.toggle("ph-moon", !isDarkMode);
             icon.classList.toggle("ph-sun", isDarkMode);
-            icon.classList.toggle("fa-moon", !isDarkMode);
-            icon.classList.toggle("fa-sun", isDarkMode);
+
+            if (window.matchMedia("(max-width: 768px)").matches) {
+                icon.classList.remove("fa-moon", "fa-sun");
+            } else {
+                icon.classList.toggle("fa-moon", !isDarkMode);
+                icon.classList.toggle("fa-sun", isDarkMode);
+            }
         }
     }
 
@@ -127,22 +132,60 @@ themeButtons.forEach((button) => {
     });
 });
 
-document.getElementById("price").addEventListener("input", function() {
+document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
 
-    const price = Number(this.value);
-    const changer = Number(document.getElementById("changer").value);
-    const resultado = document.getElementById("result");
+    const trigger = event.target.closest("[command][commandfor]");
+    if (!trigger) return;
 
-    const total = price / changer;
+    const command = trigger.getAttribute("command");
+    if (command !== "show-modal" && command !== "close") return;
 
-    resultado.value = resultado.dataset.simbolo + " " +
-        total.toLocaleString("pt-BR", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
+    const modal = document.getElementById(trigger.getAttribute("commandfor"));
+    if (!(modal instanceof HTMLDialogElement)) return;
+
+    event.preventDefault();
+
+    if (command === "show-modal" && !modal.open) {
+        modal.showModal();
+    } else if (command === "close" && modal.open) {
+        modal.close();
+    }
 });
 
+const calculatorPriceInput = document.getElementById("price");
+if (calculatorPriceInput) {
+    calculatorPriceInput.addEventListener("input", function() {
+        const price = Number(this.value);
+        const changer = Number(document.getElementById("changer").value);
+        const resultado = document.getElementById("result");
+
+        const total = price / changer;
+
+        resultado.value = resultado.dataset.simbolo + " " +
+            total.toLocaleString("pt-BR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+    });
+}
+
 const textarea = document.getElementById("new-note");
+const noteToggle = document.querySelector(".mobile-note-toggle");
+const notesForm = document.getElementById("notes-txt");
+
+if (noteToggle && textarea && notesForm) {
+    noteToggle.addEventListener("click", () => {
+        const isExpanded = notesForm.classList.toggle("mobile-note-open");
+        noteToggle.setAttribute("aria-expanded", String(isExpanded));
+        noteToggle.querySelector("span").textContent = isExpanded ? "Fechar anotação" : "Nova anotação";
+
+        if (isExpanded) {
+            textarea.focus();
+        }
+    });
+}
+
 if (textarea) {
     const idViagem = document.body.dataset.viagemId || null;
 
