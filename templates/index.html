@@ -154,7 +154,7 @@
                     {% for nota in dash.notas[:5] %}
                     <div class="nota">
                         <i class="ph ph-push-pin pin"></i>
-                        <p>{{nota[1]}}</p>
+                        <p>{{ nota.anotacao }}</p>
                     </div>
                     {% endfor %}
                     {% if not dash.notas %}
@@ -213,8 +213,8 @@
                                 </div>
                             {% else %}
                                 {% for nota in dash.notas %}
-                                    <div class="nota nota-modal" data-note-id="{{ nota[0] }}">
-                                        <p>{{ nota[1] }}</p>
+                                    <div class="nota nota-modal" data-note-id="{{ nota.id_nota }}">
+                                        <p>{{ nota.anotacao }}</p>
                                         <div class="item-actions">
                                             <button type="button" class="icon-btn edit-note-btn" title="Editar anotação"><i class="ph ph-pencil-simple"></i></button>
                                             <button type="button" class="icon-btn delete-note-btn" title="Excluir anotação"><i class="ph ph-trash"></i></button>
