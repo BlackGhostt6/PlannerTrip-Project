@@ -415,6 +415,9 @@ def getPaises():
 
 def getDash(id, user_trips):
     conn, cursor = connection()
+    cursor.close()
+    cursor = conn.cursor(buffered=True, dictionary=True)
+
     user = session["usuario_id"]
 
     cursor.execute(f"""
@@ -427,6 +430,7 @@ def getDash(id, user_trips):
             v.id_destino,
             p.sigla,
             p.imagem,
+            p.moeda,
             p.cust_med,
             p.cod_moeda,
             p.simbolo,
@@ -480,26 +484,28 @@ def getDash(id, user_trips):
             "ultimo_mes": 0,
             "dias_restantes": 0,
             "notas": notas,
+            "moeda": "",
             "viagens": user_trips
         }
 
     return {
-        "custo": viagem[8],
-        "origem": "Brasil",
-        "destino": viagem[1],
-        "guardado": Decimal(str(viagem[13] or 0)),
-        "imagem": viagem[7],
-        "sigla": viagem[6],
-        "nome": viagem[11],
-        "cotacao": viagem[9],
-        "simbolo": viagem[10],
-        "dias": viagem[15],
-        "ida": viagem[16],
-        "volta": viagem[17],
-        "ultimo_mes": Decimal(str(viagem[14] or 0)),
-        "dias_restantes": viagem[12],
-        "notas": notas,
-        "viagens": user_trips
+    "custo": viagem["cust_med"],
+    "origem": "Brasil",
+    "destino": viagem["pais"],
+    "guardado": Decimal(str(viagem["guardado"] or 0)),
+    "imagem": viagem["imagem"],
+    "sigla": viagem["sigla"],
+    "nome": viagem["nome"],
+    "cotacao": viagem["cod_moeda"],
+    "simbolo": viagem["simbolo"],
+    "dias": viagem["dias"],
+    "ida": viagem["ida"],
+    "volta": viagem["volta"],
+    "ultimo_mes": Decimal(str(viagem["ultimo_mes"] or 0)),
+    "dias_restantes": viagem["dias_restantes"],
+    "notas": notas,
+    "moeda": viagem["moeda"],
+    "viagens": user_trips
     }
 
 
@@ -586,7 +592,6 @@ def index():
     if id_viagem is None or id_viagem not in [v[0] for v in viagens]:
         id_viagem = viagens[0][0]
         session["viagem"] = id_viagem
-
     dash = getDash(id_viagem, viagens)
     cotacao_info = get_cotacao_info(dash['cotacao'], "brl")
     cotacao = cotacao_info["valor"]

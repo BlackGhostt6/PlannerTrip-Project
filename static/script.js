@@ -93,8 +93,13 @@ function syncThemeButton(button, isDarkMode) {
         if (icon) {
             icon.classList.toggle("ph-moon", !isDarkMode);
             icon.classList.toggle("ph-sun", isDarkMode);
-            icon.classList.toggle("fa-moon", !isDarkMode);
-            icon.classList.toggle("fa-sun", isDarkMode);
+
+            if (window.matchMedia("(max-width: 768px)").matches) {
+                icon.classList.remove("fa-moon", "fa-sun");
+            } else {
+                icon.classList.toggle("fa-moon", !isDarkMode);
+                icon.classList.toggle("fa-sun", isDarkMode);
+            }
         }
     }
 
@@ -127,111 +132,60 @@ themeButtons.forEach((button) => {
     });
 });
 
-const loginForm = document.getElementById("login-form");
-if (loginForm) {
-    const loginContent = document.getElementById("login-content");
-    const loginLoading = document.getElementById("login-loading");
-    const loginLoadingStatus = document.getElementById("login-loading-status");
-    const loginError = document.getElementById("login-error");
-    const cancelLoginLoading = document.getElementById("cancel-login-loading");
-    let loginRequest;
-    let loginCancelled = false;
+document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
 
-    const returnToLogin = (message) => {
-        loginLoading.hidden = true;
-        loginContent.hidden = false;
-        loginForm.querySelector('button[type="submit"]').disabled = false;
-        if (message) {
-            loginError.textContent = message;
-            loginError.hidden = false;
-        }
-    };
+    const trigger = event.target.closest("[command][commandfor]");
+    if (!trigger) return;
 
-    cancelLoginLoading.addEventListener("click", () => {
-        loginCancelled = true;
-        loginRequest?.abort();
-        returnToLogin("");
-    });
+    const command = trigger.getAttribute("command");
+    if (command !== "show-modal" && command !== "close") return;
 
-    loginForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        loginCancelled = false;
-        loginError.hidden = true;
-        loginContent.hidden = true;
-        loginLoading.hidden = false;
-        loginLoadingStatus.textContent = "Aguardando resposta do servidor...";
-        loginForm.querySelector('button[type="submit"]').disabled = true;
+    const modal = document.getElementById(trigger.getAttribute("commandfor"));
+    if (!(modal instanceof HTMLDialogElement)) return;
 
-        const formData = new FormData(loginForm);
-        let retryDelay = 1000;
+    event.preventDefault();
 
-        while (!loginCancelled) {
-            loginRequest = new AbortController();
-            try {
-                const response = await fetch(loginForm.action, {
-                    method: "POST",
-                    headers: { Accept: "application/json" },
-                    body: formData,
-                    signal: loginRequest.signal
-                });
-                const data = await response.json();
-
-                if (response.status === 503 && data.aguardando_servidor) {
-                    loginLoadingStatus.textContent = "A conexão está demorando um pouco. Tentando novamente...";
-                    await new Promise((resolve) => setTimeout(resolve, retryDelay));
-                    retryDelay = Math.min(retryDelay * 2, 5000);
-                    continue;
-                }
-
-                if (response.ok && data.sucesso) {
-                    window.location.assign(data.redirect);
-                    return;
-                }
-
-                returnToLogin(data.erro || "Não foi possível entrar. Tente novamente.");
-                return;
-            } catch (error) {
-                if (!loginCancelled) {
-                    returnToLogin("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");
-                }
-                return;
-            }
-        }
-    });
-}
-
-function clearModalError(modalId) {
-    const errorBox = document.getElementById(`${modalId}-error`);
-    if (errorBox) {
-        errorBox.textContent = "";
-        errorBox.hidden = true;
+    if (command === "show-modal" && !modal.open) {
+        modal.showModal();
+    } else if (command === "close" && modal.open) {
+        modal.close();
     }
+});
+
+const calculatorPriceInput = document.getElementById("price");
+if (calculatorPriceInput) {
+    calculatorPriceInput.addEventListener("input", function() {
+        const price = Number(this.value);
+        const changer = Number(document.getElementById("changer").value);
+        const resultado = document.getElementById("result");
+
+        const total = price / changer;
+
+        resultado.value = resultado.dataset.simbolo + " " +
+            total.toLocaleString("pt-BR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+    });
 }
-
-document.querySelectorAll("[command='show-modal']").forEach((button) => {
-    button.addEventListener("click", () => {
-        const modalId = button.getAttribute("commandfor");
-        const modal = modalId ? document.getElementById(modalId) : null;
-
-        if (modal) {
-            clearModalError(modalId);
-            modal.showModal();
-        }
-    });
-});
-
-document.querySelectorAll(".close[command='close']").forEach((button) => {
-    button.addEventListener("click", () => {
-        const modalId = button.getAttribute("commandfor");
-        const modal = modalId ? document.getElementById(modalId) : null;
-
-        if (modal) {
-            modal.close();
-        }
-    });
-});
 
 const textarea = document.getElementById("new-note");
+const noteToggle = document.querySelector(".mobile-note-toggle");
+const notesForm = document.getElementById("notes-txt");
+
+if (noteToggle && textarea && notesForm) {
+    noteToggle.addEventListener("click", () => {
+        const isExpanded = notesForm.classList.toggle("mobile-note-open");
+        noteToggle.setAttribute("aria-expanded", String(isExpanded));
+        noteToggle.querySelector("span").textContent = isExpanded ? "Fechar anotação" : "Nova anotação";
+
+        if (isExpanded) {
+            textarea.focus();
+        }
+    });
+}
+
 if (textarea) {
     const idViagem = document.body.dataset.viagemId || null;
 
@@ -469,12 +423,14 @@ if (changePasswordButton) {
 const toggleSenha = document.getElementById("toggleSenha");
 const senha = document.getElementById("senha");
 
-toggleSenha.addEventListener("click", () => {
-    const visivel = senha.type === "text";
+if (toggleSenha && senha) {
+    toggleSenha.addEventListener("click", () => {
+        const visivel = senha.type === "text";
 
-    senha.type = visivel ? "password" : "text";
+        senha.type = visivel ? "password" : "text";
 
-    toggleSenha.innerHTML = visivel
-        ? '<i class="ph ph-eye"></i>'
-        : '<i class="ph ph-eye-slash"></i>';
-});
+        toggleSenha.innerHTML = visivel
+            ? '<i class="ph ph-eye"></i>'
+            : '<i class="ph ph-eye-slash"></i>';
+    });
+}
