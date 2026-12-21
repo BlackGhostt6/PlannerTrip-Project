@@ -82,7 +82,9 @@
                         </p>
                         <p id="trip-time">
                             <i class="ph ph-calendar"></i>
-                            <span id="time">{{dash.dias_restantes}} dias para a viagem</span>
+                            <span id="time">
+                                {{'Viagem vencida' if dash.dias_restantes < 0 else dash.dias_restantes ~ ' dias até a viagem' }}
+                               </span>
                         </p>
                     </section>
                 </div>
