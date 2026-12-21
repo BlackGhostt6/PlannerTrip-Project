@@ -62,7 +62,10 @@ def _read_cached_quote(origem, destino):
     }
 
 
-def _claim_refresh(origem, destino):
+def _claim_refresh(origem, destino, force=False):
+    retry_condition = "" if force else """
+              AND (retry_after IS NULL OR retry_after <= UTC_TIMESTAMP())
+        """
     conn, cursor = connection()
     try:
         cursor.execute(f"""
@@ -77,7 +80,7 @@ def _claim_refresh(origem, destino):
             WHERE base_currency = %s
               AND quote_currency = %s
               AND (refresh_lease_until IS NULL OR refresh_lease_until < UTC_TIMESTAMP())
-              AND (retry_after IS NULL OR retry_after <= UTC_TIMESTAMP())
+              {retry_condition}
         """, (origem, destino))
         claimed = cursor.rowcount == 1
         conn.commit()
@@ -93,15 +96,37 @@ def _save_quote(origem, destino, valor, variacao):
     conn, cursor = connection()
     try:
         cursor.execute(f"""
+            SELECT rate
+            FROM {CACHE_TABLE}
+            WHERE base_currency = %s AND quote_currency = %s
+            FOR UPDATE
+        """, (origem, destino))
+        cacheada = cursor.fetchone()
+        cotacao_anterior = cacheada[0] if cacheada else None
+        if cotacao_anterior is not None and float(cotacao_anterior) > 0:
+            cotacao_anterior = float(cotacao_anterior)
+            variacao = round(
+                ((valor - cotacao_anterior) / cotacao_anterior) * 100,
+                4,
+            )
+
+        cursor.execute(f"""
             UPDATE {CACHE_TABLE}
             SET rate = %s,
                 variation = %s,
                 updated_at = UTC_TIMESTAMP(),
                 refresh_lease_until = NULL,
-                retry_after = NULL
+                retry_after = CASE
+                    WHEN %s IS NULL THEN DATE_ADD(
+                        UTC_TIMESTAMP(),
+                        INTERVAL {int(DEFAULT_RETRY_DELAY.total_seconds())} SECOND
+                    )
+                    ELSE NULL
+                END
             WHERE base_currency = %s AND quote_currency = %s
-        """, (valor, variacao, origem, destino))
+        """, (valor, variacao, variacao, origem, destino))
         conn.commit()
+        return variacao
     except MySQLDatabaseError:
         conn.rollback()
         raise
@@ -151,8 +176,13 @@ def _fetch_awesomeapi(origem, destino):
         raise ValueError("Resposta inválida da AwesomeAPI")
 
     valor = float(dados["bid"])
-    variacao = float(dados.get("pctChange") or 0)
-    if not math.isfinite(valor) or valor <= 0 or not math.isfinite(variacao):
+    variacao_bruta = dados.get("pctChange")
+    variacao = float(variacao_bruta) if variacao_bruta not in (None, "") else None
+    if (
+        not math.isfinite(valor)
+        or valor <= 0
+        or (variacao is not None and not math.isfinite(variacao))
+    ):
         raise ValueError("Cotação inválida da AwesomeAPI")
     return valor, variacao
 
@@ -222,10 +252,10 @@ def _get_rate_limit_expiry(error, now):
     return now + DEFAULT_RETRY_DELAY
 
 
-def _refresh_quote(origem, destino):
+def _refresh_quote(origem, destino, force=False):
     chave = f"{origem}_{destino}"
     try:
-        if not _claim_refresh(origem, destino):
+        if not _claim_refresh(origem, destino, force=force):
             logger.info("Atualização da cotação %s ignorada; já existe uma ativa.", chave)
             return
 
@@ -244,7 +274,7 @@ def _refresh_quote(origem, destino):
             )
             return
 
-        _save_quote(origem, destino, valor, variacao)
+        variacao = _save_quote(origem, destino, valor, variacao)
         logger.info(
             "Atualização da cotação %s concluída em %.2f ms",
             chave,
@@ -256,6 +286,44 @@ def _refresh_quote(origem, destino):
     finally:
         with _refresh_lock:
             _refreshing_quotes.discard(chave)
+
+
+def refresh_quote_now(origem, destino):
+    origem = origem.upper()
+    destino = destino.upper()
+
+    if origem == destino:
+        return {"valor": 1.0, "variacao": 0.0}
+
+    if not _claim_refresh(origem, destino, force=True):
+        return None
+
+    inicio = time.perf_counter()
+    try:
+        valor, variacao = _buscar_cotacao(origem, destino)
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError) as exc:
+        agora_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+        retentar_em = _get_rate_limit_expiry(exc, agora_utc)
+        _release_refresh(origem, destino, retentar_em)
+        logger.warning(
+            "Atualização manual da cotação %s_%s falhou em %.2f ms: %r",
+            origem,
+            destino,
+            (time.perf_counter() - inicio) * 1000,
+            exc,
+        )
+        raise
+
+    variacao_salva = _save_quote(origem, destino, valor, variacao)
+    if isinstance(variacao_salva, (int, float)):
+        variacao = variacao_salva
+    logger.info(
+        "Atualização manual da cotação %s_%s concluída em %.2f ms",
+        origem,
+        destino,
+        (time.perf_counter() - inicio) * 1000,
+    )
+    return {"valor": valor, "variacao": variacao}
 
 
 def _schedule_refresh(origem, destino):
@@ -294,7 +362,10 @@ def get_cotacao_info(origem, destino):
         valor = cacheada["valor"]
         variacao = cacheada["variacao"]
         desatualizada = valor is not None and not cacheada["fresca"]
-        pode_atualizar = not cacheada["fresca"] and cacheada["pode_atualizar"]
+        pode_atualizar = (
+            (not cacheada["fresca"] or cacheada["variacao"] is None)
+            and cacheada["pode_atualizar"]
+        )
 
     atualizacao_agendada = (
         _schedule_refresh(origem, destino)

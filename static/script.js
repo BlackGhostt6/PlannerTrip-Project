@@ -154,19 +154,114 @@ document.addEventListener("click", (event) => {
 });
 
 const calculatorPriceInput = document.getElementById("price");
-if (calculatorPriceInput) {
+const calculatorResultInput = document.getElementById("result");
+const calculatorRateInput = document.getElementById("changer");
+
+function parseCalculatorValue(value) {
+    let normalized = value
+        .replace(/\s/g, "")
+        .replace(/[^\d,.-]/g, "");
+
+    if (!normalized || !/\d/.test(normalized)) return null;
+
+    const decimalSeparator = Math.max(
+        normalized.lastIndexOf(","),
+        normalized.lastIndexOf(".")
+    );
+    if (decimalSeparator !== -1) {
+        normalized = normalized
+            .slice(0, decimalSeparator).replace(/[,.]/g, "") +
+            "." +
+            normalized.slice(decimalSeparator + 1).replace(/[,.]/g, "");
+    }
+
+    const valueAsNumber = Number(normalized);
+    return Number.isFinite(valueAsNumber) && valueAsNumber >= 0
+        ? valueAsNumber
+        : null;
+}
+
+function formatCalculatorValue(value) {
+    return value.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+if (calculatorPriceInput && calculatorResultInput && calculatorRateInput) {
     calculatorPriceInput.addEventListener("input", function() {
         const price = Number(this.value);
-        const changer = Number(document.getElementById("changer").value);
-        const resultado = document.getElementById("result");
+        const rate = Number(calculatorRateInput.value);
 
-        const total = price / changer;
+        if (this.value === "" || !Number.isFinite(rate) || rate <= 0) {
+            calculatorResultInput.value = "";
+            return;
+        }
 
-        resultado.value = resultado.dataset.simbolo + " " +
-            total.toLocaleString("pt-BR", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
+        calculatorResultInput.value = formatCalculatorValue(price / rate);
+    });
+
+    calculatorResultInput.addEventListener("input", function() {
+        const value = parseCalculatorValue(this.value);
+        const rate = Number(calculatorRateInput.value);
+
+        if (value === null || !Number.isFinite(rate) || rate <= 0) {
+            calculatorPriceInput.value = "";
+            return;
+        }
+
+        calculatorPriceInput.value = (value * rate).toFixed(2);
+    });
+}
+
+const refreshQuoteButton = document.getElementById("refresh-cotacao");
+const quoteValue = document.getElementById("cotacao-valor");
+const quoteVariation = document.getElementById("cotacao-variacao");
+const quoteStatus = document.getElementById("cotacao-status");
+
+function formatQuote(value) {
+    const fractionDigits = value < 1 ? 4 : 3;
+    return value.toLocaleString("pt-BR", {
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits
+    });
+}
+
+function formatQuoteVariation(value) {
+    if (value === null || value === undefined) return "--";
+
+    const rounded = Math.round(value * 10000) / 10000;
+    if (rounded === 0) return "0";
+    return `${rounded > 0 ? "+" : ""}${rounded.toFixed(4)}`;
+}
+
+if (refreshQuoteButton && quoteValue && quoteVariation && quoteStatus) {
+    refreshQuoteButton.addEventListener("click", async function() {
+        refreshQuoteButton.disabled = true;
+        refreshQuoteButton.classList.add("is-loading");
+        quoteStatus.textContent = "Buscando cotação...";
+
+        try {
+            const response = await fetch("/api/cotacao/atualizar", {
+                method: "POST",
+                headers: { "Accept": "application/json" }
             });
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(data.erro || "Não foi possível buscar a cotação.");
+            }
+
+            quoteValue.textContent = `${quoteValue.dataset.simbolo} 1 = R$ ${formatQuote(data.cotacao)}`;
+            const variation = formatQuoteVariation(data.variacao);
+            quoteVariation.textContent = `${variation}${variation !== "--" && variation !== "0" ? " %" : ""}`;
+            quoteStatus.textContent = "Cotação atualizada.";
+        } catch (error) {
+            quoteStatus.textContent = error.message || "Não foi possível buscar a cotação.";
+        } finally {
+            refreshQuoteButton.disabled = false;
+            refreshQuoteButton.classList.remove("is-loading");
+        }
     });
 }
 

@@ -133,11 +133,15 @@
             </div>
             <div class="cards cotacao">
                 <h4 class="card-title">Cotação hoje</h4>
+                <button class="cotacao-refresh" id="refresh-cotacao" type="button" aria-label="Atualizar cotação" title="Buscar cotação atual">
+                    <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
+                </button>
                 <div class="icone-card cotacao-i">
                     <i class="ph ph-currency-dollar"></i>
                 </div>
-                <span>{{dash.simbolo}} 1 = R$ {{cotacao|moeda_cotacao}}</span>
-                <p>{{'Cotação desatualizada · ' if cotacao_desatualizada else ''}}{{variacao or '--'}} {{'%' if variacao not in (None, '0') else '' }}</p>
+                <span id="cotacao-valor" data-simbolo="{{ dash.simbolo }}">{{dash.simbolo}} 1 = R$ {{cotacao|moeda_cotacao}}</span>
+                <p id="cotacao-variacao">{{'Cotação desatualizada · ' if cotacao_desatualizada else ''}}{{variacao or '--'}} {{'%' if variacao not in (None, '0') else '' }}</p>
+                <p class="cotacao-status" id="cotacao-status" role="status" aria-live="polite"></p>
             </div>
             <div class="cards viagem">
                 <h4 class="card-title">Sua viagem</h4>
@@ -239,11 +243,17 @@
                             <div id="exchange">
                                 <label class="calc-label" for="price">
                                     <Strong>Real</Strong>
-                                    <input type="number" min="0" max="9999" step="0.01" name="price" id="price" step="0.01" required>
+                                    <span class="currency-input">
+                                        <span class="currency-symbol" aria-hidden="true">R$</span>
+                                        <input type="number" min="0" max="9999" step="0.01" name="price" id="price" required>
+                                    </span>
                                 </label>
                                 <label class="calc-label" for="result">
                                      <Strong>{{dash.moeda}}</Strong>
-                                    <input type="text" id="result" name="result" data-simbolo="{{ dash.simbolo }}" value="{{ dash.simbolo }} 0.00" readonly>
+                                    <span class="currency-input">
+                                        <span class="currency-symbol" aria-hidden="true">{{ dash.simbolo }}</span>
+                                        <input type="text" id="result" name="result" value="0.00" inputmode="decimal">
+                                    </span>
                                 </label>
                             </div>
                             <input type="hidden" id="changer" name="changer" value="{{ cotacao }}">

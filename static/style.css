@@ -140,8 +140,25 @@ main{
     margin-left: 5px;
 }
 
-.calc-label input{
+.calc-label .currency-input {
+    display: inline-block;
+    position: relative;
     margin: 10px 0 25px 0
+}
+
+.calc-label .currency-input input {
+    margin: 0;
+    padding-left: 3.5rem;
+}
+
+.currency-symbol {
+    position: absolute;
+    top: 50%;
+    left: .65rem;
+    z-index: 1;
+    transform: translateY(-50%);
+    pointer-events: none;
+    white-space: nowrap;
 }
 
 .meta{
@@ -518,6 +535,67 @@ h1{
     font-weight: 600;
     color: var(--secondary);
     text-align: center;
+}
+
+.cotacao .card-title {
+    padding-right: 2.5rem;
+}
+
+.cotacao-refresh {
+    position: absolute;
+    top: .65rem;
+    right: .65rem;
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgb(from var(--secondary) r g b / 22%);
+    border-radius: 50%;
+    background: rgb(from var(--secondary) r g b / 8%);
+    cursor: pointer;
+    transition: background-color .18s ease, transform .18s ease;
+}
+
+.cotacao-refresh i {
+    color: var(--secondary);
+    font-size: 1.15rem;
+}
+
+.cotacao-refresh:hover:not(:disabled) {
+    background: rgb(from var(--secondary) r g b / 18%);
+    transform: rotate(20deg);
+}
+
+.cotacao-refresh:focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+}
+
+.cotacao-refresh:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+.cotacao-refresh.is-loading i {
+    animation: cotacao-spin .9s linear infinite;
+}
+
+.cotacao .cotacao-status:empty {
+    display: none;
+}
+
+.cotacao .cotacao-status {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: .72rem;
+    text-align: center;
+}
+
+@keyframes cotacao-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* Estilos do card de viagem */

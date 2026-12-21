@@ -7,7 +7,7 @@ from database import (
     release_request_connection,
 )
 from mysql.connector import Error as MySQLDatabaseError
-from utils.currency import get_cotacao_info, moeda
+from utils.currency import get_cotacao_info, moeda, refresh_quote_now
 from werkzeug.security import generate_password_hash, check_password_hash
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
@@ -616,6 +616,39 @@ def index():
         variacao = f"+{variacao:.4f}" if variacao > 0 else f"{variacao:.4f}" if variacao < 0 else "0"
 
     return render_template('index.html', hoje=date.today().isoformat(), dash=dash, perfil=perfil, cotacao=cotacao, cotacao_desatualizada=cotacao_info["desatualizada"], variacao=variacao, target=target, meta=meta, id_viagem=id_viagem, percent=percent, paises=getPaises(), has_viagens=True, no_trip=False)
+
+
+@routes.route("/api/cotacao/atualizar", methods=["POST"])
+def atualizar_cotacao():
+    conn, cursor = connection()
+    try:
+        cursor.execute("""
+            SELECT p.cod_moeda
+            FROM viagem AS v
+            INNER JOIN paises AS p ON p.id_pais = v.id_destino
+            WHERE v.id_viagem = %s AND v.id_user = %s
+        """, (session.get("viagem"), session["usuario_id"]))
+        viagem = cursor.fetchone()
+    finally:
+        close(conn, cursor)
+
+    if not viagem:
+        return json_error("Não foi possível localizar a viagem selecionada.", 404)
+
+    try:
+        cotacao_info = refresh_quote_now(viagem[0], "BRL")
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError):
+        return json_error("Não foi possível buscar a cotação agora. Tente novamente.", 502)
+
+    if cotacao_info is None:
+        return json_error("A cotação já está sendo atualizada. Tente novamente em instantes.", 409)
+
+    return jsonify({
+        "sucesso": True,
+        "cotacao": cotacao_info["valor"],
+        "variacao": cotacao_info["variacao"],
+    })
+
 
 @routes.route("/login", methods=['GET', 'POST'])
 def login():
