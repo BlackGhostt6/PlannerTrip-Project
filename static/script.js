@@ -319,7 +319,7 @@ document.querySelectorAll(".delete-trip-btn").forEach((button) => {
         if (!confirm("Excluir esta viagem e todas as suas anotações e movimentações?")) return;
         try {
             await apiRequest(`/api/viagem/${trip.dataset.tripId}`, "DELETE");
-            location.href = "/";
+            location.href = "/inicio";
         } catch (error) {
             alert(error.message);
         }
